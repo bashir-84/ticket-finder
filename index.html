@@ -1,0 +1,49 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دیدبان قطار | تهران به مشهد</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153943;font:15px/1.9 Tahoma,Arial}main{width:min(900px,92%);margin:auto}header,section,article,.flex{display:flex;align-items:center;justify-content:space-between;gap:14px}header{padding:23px 0;font-size:19px}small,label,p{font-size:13px;color:#516c76}section{background:#103e47;color:white;border-radius:24px;padding:30px;position:relative;overflow:hidden}section small{color:#b6e5dc}h1{font-size:clamp(25px,5vw,37px);margin:4px 0}svg{width:42%}form,article{padding:20px;background:white;border:1px solid #dce5e7;border-radius:18px;margin:12px 0}form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}label{flex:1;min-width:110px}input,select,button,a{border-radius:10px;border:1px solid #cbdadc;background:white;font:inherit;color:inherit;padding:10px 15px;height:48px}input,select{width:100%;display:block;font-size:16px;color:#103e47}button,a{cursor:pointer;font-weight:bold;text-decoration:none}button:first-of-type,a{background:#ffbf4d;border:0;color:#253b40}button:disabled{opacity:.5;cursor:default}#msg{padding:12px 18px;border-radius:12px;background:#deeee9}article{flex-wrap:wrap}article b{font-size:18px}article div:first-child{flex:1;min-width:170px}em{font-style:normal;color:#087559;font-weight:bold}#demo{float:left}#key{display:inline-block;width:155px;font-size:13px;height:36px}h2{font-size:19px}footer{margin:30px 0;color:#607981;font-size:13px}@media(max-width:600px){section{padding:20px}form button{flex:1}svg{width:30%}article div:first-child{flex-basis:100%}}
+</style>
+<main><header><strong>◉ دیدبان قطار</strong><input type=password id=key placeholder="کلید شخصی پایش" aria-label="کلید شخصی پایش"></header>
+<section><div><small>مسیر مستقیم · علی‌بابا</small><h1>تهران ← مشهد</h1><small>مسافران عادی · بدون کوپه دربست</small></div>
+<svg viewBox="0 0 300 124" fill="none"><circle cx="223" cy="42" r="32" fill="#ffbf4d"/><path d="M0 88L65 27L110 63L138 40L228 92H0" fill="#32747a"/><path d="M0 99H300M0 109H300" stroke="#83c4bd" stroke-width="3"/><path d="M0 55H180Q220 55 267 86Q273 94 257 94H0" fill="#e4f6f0"/><path d="M0 65H199L231 79H0" fill="#136064"/><path d="M0 86H263" stroke="#ffad36" stroke-width="4"/><path d="M40 60V83M90 60V83M140 60V83" stroke="white" stroke-width="6"/></svg></section>
+<form id=controls><label>تاریخ شمسی<input id=day dir=ltr value="1405-10-10" required></label><label>بزرگسال<select id=count><option value="1">1 نفر</option><option value="2">2 نفر</option><option value="3">3 نفر</option><option value="4">4 نفر</option><option value="5">5 نفر</option><option value="6">6 نفر</option></select></label><button>شروع پایش</button><button type=button id=halt>توقف</button></form>
+<div id=msg role=status>برای شروع، کلید شخصی را وارد کنید.</div>
+<p>هر ۵ دقیقه، حداکثر ۱۸ بررسی در هر نوبت. با پیدا شدن ظرفیت، پایش متوقف می‌شود. برای دیدن نتیجه صفحه را باز کنید.</p>
+<button id=demo>نمایش نمونه</button><h2 id=title>نتیجه پایش</h2><div id=rows></div>
+<footer>فقط ظرفیت‌های دارای تعداد صندلی مشخص در قطارهای کوپه‌ای بررسی می‌شوند. قیمت و موجودی نهایی را در علی‌بابا بررسی کنید.</footer></main>
+<script>
+const $=id=>document.getElementById(id), key=$('key'), msg=$('msg'),day=$('day'),count=$('count')
+const base=location.hostname.endsWith('workers.dev')?'':'https://didban-rail.bashiramri84.workers.dev'
+key.value=location.hash.slice(1)||localStorage.getItem('railKey')||''
+if(location.hash)history.replaceState(null,'',location.pathname)
+function draw(v,sample=false){
+ $('rows').replaceChildren()
+ $('title').textContent=sample?'نمونه ثبت‌شده · غیرزنده':'نتیجه پایش '+(v.day||'')
+ msg.textContent=sample?'این اطلاعات نمونه است و موجودی فعلی را نشان نمی‌دهد.':(v.active?'پایش فعال · '+v.left+' بررسی باقی‌مانده':'پایش غیرفعال')+(v.error?' · دریافت نتایج ناموفق بود':v.rows?.length?' · ظرفیت پیدا شد':v.at?' · ظرفیت مطابق پیدا نشد':'')+(v.at?' · آخرین بررسی '+new Date(v.at).toLocaleTimeString('fa-IR',{timeZone:'Asia/Tehran'}):'')
+ for(const r of v.rows||[]){
+ const a=document.createElement('article')
+ a.innerHTML='<div><strong></strong><br><em></em></div><b dir=ltr></b><div></div>'
+ a.querySelector('strong').textContent=r.name
+ a.querySelector('em').textContent=r.seats+' صندلی باقی مانده'
+ a.querySelector('b').textContent=r.from+' → '+r.to
+ a.lastChild.textContent=r.price+' تومان'
+ if(!sample&&v.url.startsWith('https://www.alibaba.ir/train/')){let l=document.createElement('a');l.href=v.url;l.textContent='مشاهده در علی‌بابا';l.target='_blank';l.rel='noreferrer';a.append(l)}
+ $('rows').append(a)
+ }
+}
+let timer
+async function api(op){
+ clearTimeout(timer)
+ if(!key.value){msg.textContent='کلید شخصی را وارد کنید.';return}
+ try{
+ const r=await fetch(base+'/'+op,{method:op==='state'?'GET':'POST',headers:{Authorization:'Bearer '+key.value},body:op==='state'?undefined:JSON.stringify({day:day.value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replaceAll('/','-'),count:+count.value})})
+ if(!r.ok)throw Error(r.status)
+ const v=await r.json();localStorage.setItem('railKey',key.value);draw(v)
+ if(v.active)timer=setTimeout(()=>api('state'),15000)
+ }catch(e){msg.textContent=e.message==='401'?'کلید معتبر نیست':e.message==='400'?'تاریخ را مثل 1405-10-10 وارد کنید':'ارتباط با سرویس برقرار نشد. وضعیت پایش نامشخص است.'}
+}
+$('controls').onsubmit=e=>{e.preventDefault();api('start')}
+$('halt').onclick=()=>api('stop')
+key.onchange=()=>api('state')
+$('demo').onclick=()=>{clearTimeout(timer);draw({rows:[{name:'۵ ستاره زمرد · ریل سیر کوثر',from:'16:00',to:'02:25',price:'۳٬۰۴۵٬۱۰۰',seats:1},{name:'۵ ستاره اکونومی پلاس فدک',from:'19:50',to:'06:15',price:'۳٬۷۱۴٬۰۰۰',seats:7}]},true)}
+if(key.value)api('state');else $('demo').click()
+</script></html>
