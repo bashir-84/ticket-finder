@@ -1,5 +1,7 @@
 import {launch} from '@cloudflare/puppeteer'
 import html from './index.html'
+import {alibabaLink, stations} from './cities.mjs'
+import {searchMrbilit} from './mrbilit.mjs'
 import {readResults, trainSearch} from './scan.mjs'
 
 const browserTimeout = 24000
@@ -19,22 +21,28 @@ async function run(env, watch) {
   try {
     trainSearch(watch.url)
     browser = await launch(env.BROWSER)
-    const page = await browser.newPage()
-    const response = await page.goto(watch.url,{waitUntil:'domcontentloaded',timeout:browserTimeout})
-    if (!response?.ok()) throw Error('upstream')
-    await page.waitForFunction(() => document.querySelector('.available-card') ||
-      /قطاری موجود نیست|قطاری یافت نشد|قطاری پیدا نشد|بلیطی یافت نشد|نتیجه‌ای یافت نشد/.test(document.body.innerText), {timeout:8000})
-    const reached = trainSearch(page.url())
-    const expected = new URL(watch.url)
-    const actual = new URL(reached.url)
-    if (actual.pathname !== expected.pathname ||
-        ['departing','returning','adult','child','infant','ticketType','isExclusive','isTransitCar'].some(key =>
-          actual.searchParams.get(key) !== expected.searchParams.get(key))) throw Error('redirect')
-    const results = await page.evaluate(readResults)
-    result.route = results.route
-    result.rows = results.rows.filter(row => row.seats === null || row.seats >= watch.count)
-    result.status = result.rows.length ? 'found' : results.recognized || results.empty ? 'empty' : 'unreadable'
-    if (result.rows.length) result.active = false
+    const mr = watch.mrUrl ? searchMrbilit(browser,watch) : null
+    try {
+      const page = await browser.newPage()
+      const response = await page.goto(watch.url,{waitUntil:'domcontentloaded',timeout:browserTimeout})
+      if (!response?.ok()) throw Error('upstream')
+      await page.waitForFunction(() => document.querySelector('.available-card') ||
+        /قطاری موجود نیست|قطاری یافت نشد|قطاری پیدا نشد|بلیطی یافت نشد|نتیجه‌ای یافت نشد/.test(document.body.innerText), {timeout:8000})
+      const reached = trainSearch(page.url())
+      const expected = new URL(watch.url)
+      const actual = new URL(reached.url)
+      if (actual.pathname !== expected.pathname ||
+          ['departing','returning','adult','child','infant','ticketType','isExclusive','isTransitCar'].some(key =>
+            actual.searchParams.get(key) !== expected.searchParams.get(key))) throw Error('redirect')
+      const results = await page.evaluate(readResults)
+      result.route = results.route
+      result.rows = results.rows.filter(row => row.seats === null || row.seats >= watch.count)
+      result.status = result.rows.length ? 'found' : results.recognized || results.empty ? 'empty' : 'unreadable'
+    } catch {
+      result.status = 'unreadable'
+    }
+    if (mr) result.mrbilit = await mr
+    if (result.rows.length || result.mrbilit?.rows.length) result.active = false
   } catch (error) {
     if (error.message === 'past') {
       result.active = false
@@ -70,7 +78,7 @@ export default {
         session = crypto.randomUUID()
         headers['Set-Cookie'] = 'rail_session='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000'
       }
-      return new Response(html,{headers})
+      return new Response(html.replace('/* STATIONS */[]',JSON.stringify(stations)),{headers})
     }
     if (!sessionPattern.test(session || '')) return json({error:'session'},401)
     if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) return json({error:'origin'},403)
@@ -81,7 +89,13 @@ export default {
       try {
         const body = await request.text()
         if (body.length > 4096) return json({error:'url'},400)
-        search = trainSearch(JSON.parse(body).url)
+        const form = JSON.parse(body)
+        search = trainSearch(form.url || alibabaLink(form.origin,form.destination,form.day,form.adult))
+        if (!form.url) {
+          const origin = stations.find(station=>station.code===form.origin)
+          const destination = stations.find(station=>station.code===form.destination)
+          search.mrUrl = 'https://mrbilit.com/trains/'+origin.slug+'-'+destination.slug+'?departureDate='+search.day
+        }
       }
       catch(error) { return json({error:error.message === 'past' ? 'past' : 'url'},400) }
       if (watch && Date.now()-watch.created < 30000) return json({error:'cooldown'},429)

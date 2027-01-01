@@ -7,20 +7,32 @@ section{display:block}label.url{flex-basis:100%}#link{direction:ltr;text-align:l
 </style>
 <main>
 <header><strong>دیدبان قطار</strong></header>
-<section><small>پایش ظرفیت قطار در علی‌بابا</small><h1>کدام قطار را دنبال می‌کنی؟</h1><a id=source href="https://www.alibaba.ir/train-ticket" target=_blank rel=noreferrer>جست‌وجو در علی‌بابا ↗</a></section>
+<section><small>پایش ظرفیت قطار در علی‌بابا و مستربلیط</small><h1>کدام قطار را دنبال می‌کنی؟</h1><a id=source href="https://www.alibaba.ir/train-ticket" target=_blank rel=noreferrer>جست‌وجو در علی‌بابا ↗</a></section>
 <form id=controls>
-<label class=url for=link>لینک صفحه نتایج علی‌بابا
-<input id=link type=url autocomplete=off placeholder="https://www.alibaba.ir/train/…" required>
+<label>مبدأ<select id=origin></select></label>
+<label>مقصد<select id=destination></select></label>
+<label>تاریخ شمسی<input id=day dir=ltr placeholder="۱۴۰۵-۱۰-۱۲"></label>
+<label>بزرگسال<select id=adult><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+<label class=url for=link>لینک مستقیم علی‌بابا (اختیاری)
+<input id=link type=url autocomplete=off placeholder="https://www.alibaba.ir/train/…">
 </label>
 <button id=start>شروع پایش</button><button type=button id=halt disabled>توقف</button>
 </form>
-<div id=msg role=status>مسیر، تاریخ و مسافران را در علی‌بابا انتخاب کن و نشانی نتایج را اینجا بچسبان.</div>
+<div id=msg role=status>مبدأ، مقصد و تاریخ را انتخاب کن. برای مسیرهای خارج از فهرست، لینک نتیجهٔ علی‌بابا را وارد کن.</div>
 <p>نتیجه در همین مرورگر نمایش داده می‌شود. برای پایش برگشت، لینک جست‌وجوی جداگانهٔ همان مسیر را وارد کن. هر نوبت پس از پیدا شدن ظرفیت یا حداکثر ۱۸ بررسی پایان می‌یابد. زمان‌بندی عادی ۵ دقیقه است و هنگام شلوغی ممکن است بیشتر طول بکشد.</p>
-<h2 id=title hidden></h2><div id=rows></div>
+<p id=vendors></p><h2 id=title hidden></h2><div id=rows></div>
 </main>
 <script>
 const el = id => document.getElementById(id)
 const message = el('msg')
+const stations = /* STATIONS */[]
+for (const name of ['origin','destination']) {
+ for (const station of stations) el(name).add(new Option(station.name,station.code))
+}
+el('destination').value='MHD'
+const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts().map(part=>[part.type,part.value]))
+el('day').value=[todayParts.year,todayParts.month,todayParts.day].join('-')
+
 let timer
 let running = false
 const states = {
@@ -42,21 +54,25 @@ function render(watch){
  const title=el('title')
  title.hidden=!watch.day
  title.textContent=[watch.route||'نتیجه پایش',watch.day,watch.count?watch.count+' مسافر':''].filter(Boolean).join(' · ')
- if(watch.url&&!el('link').value)el('link').value=watch.url
+ const label={found:'ظرفیت پیدا شد',empty:'ظرفیت پیدا نشد',pending:'در صف',unreadable:'نتیجه قابل خواندن نبود','date-unavailable':'تاریخ در تقویم فروشنده نمایش داده نشد'}
+ el('vendors').textContent=watch.day ? 'علی‌بابا · '+(label[watch.status]||'پایان پایش')+
+   (watch.mrUrl?' | مستربلیط · '+(label[watch.mrbilit?.status]||'در صف'):'')+
+   ' | رجا · اتصال مستقیم در دسترس نیست' : ''
+
  if(watch.status){
  const time=watch.at?' · آخرین بررسی '+new Date(watch.at).toLocaleTimeString('fa-IR',{timeZone:'Asia/Tehran'}):''
  const detail=watch.active?' · '+watch.remaining+' بررسی باقی‌مانده':watch.remaining===0?' · نوبت پایان یافت':''
- show(states[watch.status]+time+detail,watch.status==='unreadable')
+ show(states[watch.mrbilit?.status==='found'?'found':watch.status]+time+detail,watch.status==='unreadable')
  }
- for(const row of watch.rows||[]){
+ for(const row of [...(watch.rows||[]).map(row=>({...row, vendor:'علی‌بابا',url:watch.url})),...(watch.mrbilit?.rows||[]).map(row=>({...row,vendor:'مستربلیط',url:watch.mrbilit.url}))]){
  const card=document.createElement('article')
  card.innerHTML='<div><strong></strong><br><em></em></div><b dir=ltr></b><div></div>'
- card.querySelector('strong').textContent=row.name
+ card.querySelector('strong').textContent=row.name+' · '+row.vendor
  card.querySelector('em').textContent=row.seats===null?'قابل انتخاب در علی‌بابا':row.seats+' صندلی باقی مانده'
  card.querySelector('b').textContent=[row.from,row.to].filter(Boolean).join(' → ')
  card.lastChild.textContent=row.price?row.price+' تومان':''
  const link=document.createElement('a')
- link.href=watch.url
+ link.href=row.url
  link.target='_blank'
  link.rel='noreferrer'
  link.textContent='مشاهده بلیت'
@@ -71,7 +87,7 @@ async function call(action){
  if(action!=='state')el('start').disabled=true
  try {
  const response=await fetch('/'+action,action==='state'?{}:{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:el('link').value.trim()})
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:el('link').value.trim(),origin:el('origin').value,destination:el('destination').value,day:el('day').value.trim().replace(/[۰-۹٠-٩]/g,digit=>digit.charCodeAt(0)&15).replaceAll('/','-'),adult:Number(el('adult').value)})
  })
  const body=await response.json()
  if(current!==generation)return
@@ -79,7 +95,7 @@ async function call(action){
  render(body)
  } catch(error) {
  if(current!==generation)return
- const errors={past:'تاریخ این سفر گذشته است. لینک یک سفر جدید را وارد کن.',url:'نشانی صفحه نتایج قطار را پس از جست‌وجو در علی‌بابا کپی کن.',cooldown:'چند ثانیه صبر کن و دوباره تلاش کن.'}
+ const errors={past:'تاریخ این سفر گذشته است. لینک یک سفر جدید را وارد کن.',url:'مبدأ و مقصد متفاوت و تاریخ شمسی معتبر وارد کن، یا لینک نتیجهٔ علی‌بابا را وارد کن.',cooldown:'چند ثانیه صبر کن و دوباره تلاش کن.'}
  show(errors[error.message]||'ارتباط با سرویس برقرار نشد. صفحه را دوباره باز کن.',true)
  } finally {
  if(current===generation){
