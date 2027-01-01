@@ -29,13 +29,13 @@ export async function searchMrbilit(browser, watch) {
       const rows = []
       const cards = [...document.querySelectorAll('.cards-container article.trip-card')]
       for (const card of cards) {
-        const button = card.querySelector('button.reserve-button:not(:disabled)')
-        if (!button || !button.innerText.includes('رزرو آنلاین') || !button.getClientRects().length) continue
+        if (!card.getClientRects().length) continue
         const text = card.innerText.replace(/[۰-۹٠-٩]/g,digit=>digit.charCodeAt(0)&15)
+        if (/تکمیل ظرفیت|ظرفیت تکمیل/.test(text)) continue
         const times = text.match(/\b\d{1,2}:\d{2}\b/g) || []
         const seats = Number(text.match(/(\d+)\s*\+?\s*صندلی/)?.[1])
         const price = card.querySelector('.pricing-container .price')?.innerText.trim() || text.match(/([\d,٬]+)\s*تومان/)?.[1]
-        if (!Number.isFinite(seats) || seats < count || !price) continue
+        if (!Number.isFinite(seats) || seats < count) continue
         rows.push({name:text.split('\n').find(line=>line.trim())?.trim() || 'قطار',from:times[0],to:times[1],seats,price})
       }
       return {status:rows.length?'found':'empty',rows}

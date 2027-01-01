@@ -9,16 +9,14 @@ export function readResults() {
       recognized++
       continue
     }
-    const button = [...card.querySelectorAll('button')].find(element =>
-      !element.disabled && element.getAttribute('aria-disabled') !== 'true' &&
-      /انتخاب (بلیط|بلیت)/.test(element.innerText) && element.getClientRects().length)
-    if (!button) continue
+    if (!card.getClientRects().length) continue
     recognized++
     const times = text.match(/\b\d{1,2}:\d{2}\b/g) || []
     const price = text.match(/([\d,٬]+)\s*تومان/)
-    const seats = text.match(/(\d+)\s*صندلی\s*باقی[\s\u200c]*مانده/)
+    const seats = text.match(/(\d+)\s*صندلی/)
+    if (!seats || Number(seats[1]) < 1) continue
     const names = [...card.querySelectorAll('strong')].map(element => element.innerText.trim()).filter(name => /[آ-ی]/.test(name))
-    rows.push({name: names.slice(0, 2).join(' · ') || 'قطار', from: times[0], to: times[1], price: price?.[1], seats: seats ? Number(seats[1]) : null})
+    rows.push({name: names.slice(0, 2).join(' · ') || 'قطار', from: times[0], to: times[1], price: price?.[1], seats: Number(seats[1])})
   }
   const body = document.body.innerText
   const route = body.match(/^بلی[طت] قطار .+$/m)?.[0]

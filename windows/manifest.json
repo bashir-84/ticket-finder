@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"دیدبان قطار","version":"1.0","minimum_chrome_version":"120","permissions":["activeTab","scripting","alarms","notifications","storage"],"action":{"default_popup":"popup.html"},"background":{"service_worker":"worker.js"}}

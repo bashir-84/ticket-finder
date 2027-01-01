@@ -16,6 +16,7 @@ section{display:block}label.url{flex-basis:100%}#link{direction:ltr;text-align:l
 <label class=url for=link>لینک مستقیم علی‌بابا (اختیاری)
 <input id=link type=url autocomplete=off placeholder="https://www.alibaba.ir/train/…">
 </label>
+<label class=url><input style="display:inline;width:auto;height:auto" id=alerts type=checkbox> هشدار مرورگر هنگام مشاهده صندلی (صفحه باز بماند)</label>
 <button id=start>شروع پایش</button><button type=button id=halt disabled>توقف</button>
 </form>
 <div id=msg role=status>مبدأ، مقصد و تاریخ را انتخاب کن. برای مسیرهای خارج از فهرست، لینک نتیجهٔ علی‌بابا را وارد کن.</div>
@@ -37,9 +38,9 @@ let timer
 let running = false
 const states = {
  pending:'پایش ثبت شد. منتظر اولین بررسی هستیم.',
- found:'ظرفیت پیدا شد. پیش از خرید، موجودی را در علی‌بابا بررسی کن.',
+ found:'تعداد صندلی موردنظر روی کارت قطار دیده شد.',
  empty:'در آخرین بررسی، ظرفیت مناسب پیدا نشد.',
- unreadable:'نتیجه علی‌بابا قابل تأیید نبود.',
+ unreadable:'نتیجه قابل تأیید نبود.',
  expired:'تاریخ حرکت گذشته است.',
  stopped:'پایش متوقف شد.'
 }
@@ -80,6 +81,13 @@ function render(watch){
  el('rows').append(card)
  }
 }
+el('alerts').checked=localStorage.getItem('alerts')==='yes'
+el('alerts').onchange=async()=>{
+ const enabled=el('alerts').checked && 'Notification' in window && await Notification.requestPermission()==='granted'
+ if(el('alerts').checked && !enabled)show('مجوز اعلان مرورگر را بررسی کن.',true)
+ el('alerts').checked=enabled
+ localStorage.setItem('alerts',enabled?'yes':'no')
+}
 let generation=0
 async function call(action){
  const current=++generation
@@ -93,6 +101,15 @@ async function call(action){
  if(current!==generation)return
  if(!response.ok)throw Error(body.error)
  render(body)
+ if(el('alerts').checked && 'Notification' in window && Notification.permission==='granted' &&
+    (body.status==='found'||body.mrbilit?.status==='found') && localStorage.getItem('notified')!==body.id){
+   const first=body.rows?.[0]||body.mrbilit?.rows?.[0]
+   try{
+     const notice=new Notification('دیدبان قطار · '+first.seats+' صندلی',{body:[body.route,body.day,first.from].filter(Boolean).join(' · ')})
+     notice.onclick=()=>window.focus()
+     localStorage.setItem('notified',body.id)
+   }catch{show('صندلی پیدا شد. مرورگر اعلان را نمایش نداد.')}
+ }
  } catch(error) {
  if(current!==generation)return
  const errors={past:'تاریخ این سفر گذشته است. لینک یک سفر جدید را وارد کن.',url:'مبدأ و مقصد متفاوت و تاریخ شمسی معتبر وارد کن، یا لینک نتیجهٔ علی‌بابا را وارد کن.',cooldown:'چند ثانیه صبر کن و دوباره تلاش کن.'}

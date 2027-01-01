@@ -1,0 +1,16 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<style>
+body{width:315px;padding:12px;color:#14393e;background:#f4f7f6;font:14px/1.9 Tahoma}
+input,button{padding:8px;border-radius:9px;border:1px solid #bad1cb;background:white;color:inherit;font:inherit}
+input,#start,#list button{display:block;width:100%;box-sizing:border-box;margin-bottom:8px}
+button{cursor:pointer;margin:6px 0}#start{background:#146355;color:white}
+#msg{padding:10px;background:#d9ede8;border-radius:12px}
+</style>
+<h2>دیدبان قطار · ویندوز</h2><div id=msg></div>
+<label>حداقل صندلی خالی<input type=number min=1 max=100 id=signal value=1></label>
+<label>فاصله بررسی به ثانیه<input type=number id=period min=30 max=3600 value=60></label>
+<label>عبارت ثابت سفر در صفحه (برای رجا الزامی)<input id=mark placeholder="مثلاً تاریخ حرکت عین متن صفحه"></label>
+<small>روی تب نتایج فعال کن. بازخوانی باید همان سفر را نشان دهد. تشخیص رجا آزمایشی است.</small>
+<button id=test>آزمون اعلان</button> <button id=stop>توقف این تب</button>
+<button id=start>شروع پایش این تب</button><strong>تب‌های فعال</strong><div id=list></div>
+<script src="popup.js"></script></html>
